@@ -34,3 +34,52 @@ KinoJam 1
 KinoJam 2
 Кино ТВ
 Комедия
+[🍷Кинозалы]
+Z!Russian
+Z!Comedy
+Z!Thriller
+Z!Action
+VeleS 60fps
+VeleS Premiere
+VeleS СССР
+BCU Russian
+BCU СССР
+BCU Comedy
+BCU Action
+BCU Premiere
+BCU Fantastic
+CineMan Top
+CineMan РуКино
+CineMan Premium
+CineMan Action
+CineMan Thriller
+MM NewFilm RU
+MM USSR Комедия
+MM USSR Приключения
+MM Комедия
+MM Боевик
+MM Триллер
+MM NewFilm 1
+MM NewFilm 2
+MM NewFilm 3
+MM Катастрофа
+MM Погружение
+MM Приключения
+MM Фантастика
+Yosso TV Best
+Yosso TV New Кино
+Yosso TV Thriller
+Yosso TV Русские Фильмы
+Yosso TV VHS
+VF Adventure
+VF Comedy
+VF VHS MIX
+VF Премьера
+VF Комедия
+VF Боевик
+PG Premiere HD
+PG Premium HD
+PG Thriller HD
+PG РуКино HD
+PG VHS HD
+
