@@ -10,9 +10,10 @@ from urllib.parse import urljoin
 # Значок MyTV заменён на 🟡, чтобы старая прошивка приставки не рисовала перечёркнутый квадрат
 SOURCES = [
     {"name": "iLook",   "env": "URL_ILOOK",   "badge": "🔴"},
-    {"name": "Cleaner", "env": "URL_CLEANER", "badge": "🟢"},
-    {"name": "MyTV",    "env": "URL_MYTV",    "badge": "🟡"},
+    {"name": "Cleaner", "env": "URL_CLEANER", "badge": "🔶"},
+    {"name": "MyTV",    "env": "URL_MYTV",    "badge": "🔷"},
 ]
+
 
 CHANNELS_FILE = "channels.txt"
 OUTPUT_FILE = "master.m3u"
@@ -76,7 +77,7 @@ def has_timezone_shift(name):
 
 def clean_title(name):
     name = name.lower().strip()
-    for badge in ["🔴", "🟢", "🔵", "🟡", "⚪", "★"]:
+    for badge in ["🔴", "🟢", "🔵", "🟡", "⚪", "🔶", "🔷", "★"]:
         name = name.replace(badge, "")
     name = re.sub(r'[\(\[].*?[\)\]]', ' ', name)
     name = re.sub(
@@ -87,6 +88,7 @@ def clean_title(name):
     name = re.sub(r'[^\w\sа-яёa-z0-9]', ' ', name)
     name = re.sub(r'\btv\b', 'тв', name)
     return re.sub(r'\s+', ' ', name).strip()
+
 
 
 def is_channel_match(wanted, channel_name):
@@ -350,7 +352,9 @@ def main():
 
             id_part = f' tvg-id="{m_id.group(1)}"' if (m_id and m_id.group(1)) else ""
             logo_part = f' tvg-logo="{m_logo.group(1)}"' if (m_logo and m_logo.group(1)) else ""
-            clean_raw = re.sub(r"^[🔴🟢🔵🟡⚪★\s]+", "", stream["raw_name"]).strip()
+             
+            clean_raw = re.sub(r"^[🔴🟢🔵🟡⚪🔶🔷★\s]+", "", stream["raw_name"]).strip()
+
             display_name = f'{stream["badge"]} {clean_raw}'
 
             output_lines.append(f'#EXTINF:-1{id_part}{logo_part} group-title="{group_name}",{display_name}')
