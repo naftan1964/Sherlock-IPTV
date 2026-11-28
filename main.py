@@ -230,6 +230,7 @@ def select_five_streams(candidates):
 
 
 # Строки 270–320: Сборка master.m3u, отправка отчёта в Telegram и точка входа
+# Строки 270–285: Сборка master.m3u, отправка отчёта в Telegram и точка входа
 def send_telegram_report(text):
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
@@ -237,11 +238,18 @@ def send_telegram_report(text):
         print("Telegram секреты не заданы, отчёт выведен только в консоль.")
         return
 
+    # Очищаем токен, если в секрет случайно вставили полный URL
+    if "/bot" in token:
+        token = token.split("/bot", 1)[1].split("/")[0]
+
     api_url = f"https://telegram.org{token}/sendMessage"
     try:
-        requests.post(api_url, data={"chat_id": chat_id, "text": text}, timeout=15)
+        resp = requests.post(api_url, data={"chat_id": chat_id, "text": text}, timeout=15)
+        if resp.status_code != 200:
+            print(f"Telegram API вернул ошибку {resp.status_code}: {resp.text}")
     except Exception as e:
         print(f"Ошибка отправки в Telegram: {e}")
+
 
 
 def main():
