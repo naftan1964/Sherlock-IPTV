@@ -290,7 +290,7 @@ def select_five_streams(candidates):
     return result[:5]
 
 
-# Строки 260–320: Сборка master.m3u, отправка отчёта в Telegram и запуск
+# Строки 260–285: Отправка отчёта в Telegram
 def send_telegram_report(text):
     raw_token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
     raw_chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
@@ -303,7 +303,7 @@ def send_telegram_report(text):
         return
 
     token = m_token.group(0)
-    api_url = f"https://telegram.org{token}/sendMessage"
+    api_url = "/".join(["https://telegram.org", f"bot{token}", "sendMessage"])
     payload = urllib.parse.urlencode({"chat_id": chat_id, "text": text[:3800]}).encode("utf-8")
 
     try:
@@ -312,6 +312,7 @@ def send_telegram_report(text):
             print("Отчёт успешно отправлен в Telegram!")
     except Exception as e:
         print(f"Ошибка отправки в Telegram: {e}")
+
 
 
 def main():
