@@ -1,4 +1,4 @@
-# Строки 1–35: Импорты и конфигурация источников
+го# Строки 1–35: Импорты и конфигурация источников
 import os
 import re
 import time
@@ -237,8 +237,8 @@ def send_telegram_report(text):
         print("Telegram секреты не заданы, отчёт выведен только в консоль.")
         return
 
-    # Собираем адрес строго по частям, чтобы не потерять /bot
-    base = "https://telegram.org"
+    # Обязательно api.telegram.org (а не просто telegram.org)
+    base = "https://api.telegram.org"
     api_url = f"{base}/bot{token}/sendMessage"
 
     try:
@@ -249,7 +249,6 @@ def send_telegram_report(text):
             print("Отчёт успешно отправлен в Telegram!")
     except Exception as e:
         print(f"Ошибка отправки в Telegram: {e}")
-
 
 
 
