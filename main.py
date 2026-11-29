@@ -9,7 +9,7 @@ from urllib.parse import urljoin
 # Очередь источников: строго iLook -> Cleaner -> MyTV
 # Значок MyTV заменён на 🟡, чтобы старая прошивка приставки не рисовала перечёркнутый квадрат
 SOURCES = [
-    {"name": "iLook",   "env": "URL_ILOOK",   "badge": "🔴"},
+    {"name": "iLook",   "env": "URL_ILOOK",   "badge": "♦️"},
     {"name": "Cleaner", "env": "URL_CLEANER", "badge": "🔶"},
     {"name": "MyTV",    "env": "URL_MYTV",    "badge": "🔷"},
 ]
@@ -77,7 +77,7 @@ def has_timezone_shift(name):
 
 def clean_title(name):
     name = name.lower().strip()
-    for badge in ["🔴", "🟢", "🔵", "🟡", "⚪", "🔶", "🔷", "★"]:
+    for badge in ["🔴", "🟢", "🔵", "🟡", "⚪", "♦️","🔶", "🔷", "★"]:
         name = name.replace(badge, "")
     name = re.sub(r'[\(\[].*?[\)\]]', ' ', name)
     name = re.sub(
