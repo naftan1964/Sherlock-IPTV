@@ -346,7 +346,7 @@ def select_streams_by_group(candidates, group_name=""):
     return result[:3]
 
 
-# Строки 312–395: Сборка master.m3u, расширенный отчёт для Telegram и запуск
+# Строки 312–340: Отправка отчёта в Telegram с проверкой получателя
 def send_telegram_report(text):
     raw_token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
     raw_chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
@@ -365,9 +365,14 @@ def send_telegram_report(text):
     try:
         req = urllib.request.Request(api_url, data=payload, method="POST")
         with urllib.request.urlopen(req, timeout=15) as resp:
-            print("Отчёт успешно отправлен в Telegram!")
+            import json
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            bot_name = data.get("result", {}).get("from", {}).get("username", "неизвестно")
+            target_id = data.get("result", {}).get("chat", {}).get("id", "неизвестно")
+            print(f"Отчёт доставлен через бота @{bot_name} в чат ID: {target_id}")
     except Exception as e:
         print(f"Ошибка отправки в Telegram: {e}")
+
 
 
 def main():
