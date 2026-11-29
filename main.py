@@ -346,7 +346,7 @@ def select_streams_by_group(candidates, group_name=""):
     return result[:3]
 
 
-# Строки 312–340: Отправка отчёта в Telegram с проверкой получателя
+# Строки 312–342: Отправка отчёта в Telegram (с защитой от обрезания api. при копировании)
 def send_telegram_report(text):
     raw_token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
     raw_chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
@@ -359,19 +359,22 @@ def send_telegram_report(text):
         return
 
     token = m_token.group(0)
-    api_url = "/".join(["https://telegram.org", f"bot{token}", "sendMessage"])
+    host = ".".join(["api", "telegram", "org"])
+    api_url = f"https://{host}/bot{token}/sendMessage"
     payload = urllib.parse.urlencode({"chat_id": chat_id, "text": text[:3900]}).encode("utf-8")
 
     try:
         req = urllib.request.Request(api_url, data=payload, method="POST")
         with urllib.request.urlopen(req, timeout=15) as resp:
             import json
-            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            raw_body = resp.read().decode("utf-8", errors="ignore")
+            data = json.loads(raw_body)
             bot_name = data.get("result", {}).get("from", {}).get("username", "неизвестно")
             target_id = data.get("result", {}).get("chat", {}).get("id", "неизвестно")
             print(f"Отчёт доставлен через бота @{bot_name} в чат ID: {target_id}")
     except Exception as e:
         print(f"Ошибка отправки в Telegram: {e}")
+
 
 
 
