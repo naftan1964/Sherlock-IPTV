@@ -209,45 +209,59 @@ def fetch_playlist(source_cfg):
     return entries
 
 
-# Строки 197–258: Твоя эталонная сортировка 5 слотов (тяжёлые — строго только в 1-й слот)
+# Строки 197–225: Точная классификация потока (простой "орик" без HD идёт в лёгкие!)
 def classify_stream_slot(name):
     n = name.lower()
-    # 1. Явные пометки 720 -> в 5-й слот
-    if "720" in n:
-        return "slot5_720"
-    # 2. Full HD, HD 50 (50/60 fps), Aric, Orig -> строго ТОЛЬКО в 1-й слот
-    if re.search(r"\b(full\s*hd|fhd|1080p?|50\s*fps|60\s*fps|hd\s*50|orig|ориг|ариг|aric)\b", n):
-        return "slot1_only"
-    # 3. Чистый HD (25 fps) -> в 2-4 слоты (или в 1-й, если нет тяжёлых)
-    if re.search(r"\bhd\b", n):
-        return "hd_general"
-    # 4. Лёгкий поток без приставок -> в 5-й слот
-    return "slot5_plain"
+
+    # 1. Явные 720p / SD / lite / ooredoo (даже с 50 fps и орик) -> в лёгкие (последний слот)
+    if re.search(r"\b(720p?|sd|480p?|360p?|lite|ooredoo)\b", n):
+        return "light_720"
+
+    # Проверяем, есть ли вообще пометка высокого разрешения (HD / FHD / 1080 / 4K)
+    has_hd_tag = bool(re.search(r"\b(full\s*hd|fhd|hd|1080p?|4k|uhd|ultra\s*hd)\b", n))
+
+    # 2. Если пометки HD/FHD нет вообще (например, просто "Матч Премьер орик") -> это простой поток для последнего слота
+    if not has_hd_tag:
+        return "light_plain"
+
+    # 3. Тяжёлые потоки (Full HD, 1080p, 4K, HD 50, а также orig/орик/aric строго в паре с HD) -> ТОЛЬКО 1-й слот
+    if re.search(r"\b(full\s*hd|fhd|1080p?|4k|uhd|ultra\s*hd|50\s*fps|60\s*fps|hd\s*50|orig|oric|ориг|орик|ариг|ариc|aric)\b", n):
+        return "heavy_slot1"
+
+    # 4. Чистый стандартный HD (25 fps) -> для средних слотов
+    return "hd_clean"
 
 
-def select_five_streams(candidates):
-    slot1_only = []
-    hd_general = []
-    slot5_720 = []
-    slot5_plain = []
+# Строки 227–310: Подбор слотов отдельно для Спортивных (5), Эфирных (4) и остальных (3)
+def select_streams_by_group(candidates, group_name=""):
+    heavy = []
+    hd_clean = []
+    light_plain = []
+    light_720 = []
 
     seen_urls = set()
     seen_stream_ids = set()
 
-    # Проходим строго по очереди iLook -> Cleaner -> MyTV
+    grp_low = re.sub(r"^[^\wа-яёa-z0-9]+", "", group_name.lower()).strip()
+    is_sport = grp_low == "спортивные"
+    is_efir = grp_low in ("эфирные", "эфирная")
+
+    # Максимум слотов для группы
+    target_slots = 5 if is_sport else (4 if is_efir else 3)
+
     for item in candidates:
         url = item["url"]
         if url in seen_urls:
             continue
 
-        # Отсекаем дубли зеркал с одинаковым ID канала в одном источнике
+        # Отсекаем одинаковые зеркала с тем же ID канала в одном источнике
         id_match = re.search(r"/iptv/[^/]+/([^/]+)/", url)
         stream_key = f"{item['source']}_{id_match.group(1)}" if id_match else url
         if stream_key in seen_stream_ids:
             continue
 
-        # Если уже набрали максимум для всех слотов с запасом, не тратим время на лишние проверки
-        if len(slot1_only) >= 1 and len(hd_general) >= 4 and (len(slot5_plain) + len(slot5_720)) >= 2:
+        # Останавливаемся, если собрали с запасом для всех корзин
+        if len(heavy) >= 1 and len(hd_clean) >= 4 and (len(light_plain) + len(light_720)) >= 3:
             break
 
         if not check_stream_alive(url):
@@ -257,42 +271,82 @@ def select_five_streams(candidates):
         seen_stream_ids.add(stream_key)
 
         cat = classify_stream_slot(item["raw_name"])
-        if cat == "slot1_only":
-            slot1_only.append(item)
-        elif cat == "hd_general":
-            hd_general.append(item)
-        elif cat == "slot5_720":
-            slot5_720.append(item)
+        if cat == "heavy_slot1":
+            heavy.append(item)
+        elif cat == "hd_clean":
+            hd_clean.append(item)
+        elif cat == "light_720":
+            light_720.append(item)
         else:
-            slot5_plain.append(item)
+            light_plain.append(item)
 
     result = []
 
-    # Слот 1: 1 тяжёлый (Full HD / HD 50 / Orig) или, если их нет, 1 чистый HD
-    if slot1_only:
-        result.append(slot1_only.pop(0))
-    elif hd_general:
-        result.append(hd_general.pop(0))
+    # 1. СПОРТИВНЫЕ: 5 слотов (1 без ограничений -> 2-4 чистые HD -> 5 лёгкий/простой)
+    if is_sport:
+        if heavy:
+            result.append(heavy.pop(0))
+        elif hd_clean:
+            result.append(hd_clean.pop(0))
 
-    # Слоты 2, 3, 4: до трёх чистых HD (25 fps) — тяжёлые сюда строго не попадают
-    result.extend(hd_general[:3])
+        result.extend(hd_clean[:3])
 
-    # Слот 5: лёгкий поток (сначала обычный без HD, если нет — 720p)
-    if slot5_plain:
-        result.append(slot5_plain.pop(0))
-    elif slot5_720:
-        result.append(slot5_720.pop(0))
+        if light_plain:
+            result.append(light_plain.pop(0))
+        elif light_720:
+            result.append(light_720.pop(0))
 
-    # Если у канала вообще нет HD (или их меньше трёх), добиваем до 5 слотов лёгкими/обычными потоками
-    for item in slot5_plain + slot5_720:
-        if len(result) >= 5:
+        # Если HD не было вообще, добиваем доступными лёгкими
+        for item in light_plain + light_720:
+            if len(result) >= 5:
+                break
+            result.append(item)
+
+        return result[:5]
+
+    # 2. ЭФИРНЫЕ: 4 слота (1 без ограничений кроме простых SD -> 2-3 чистые HD -> 4-й 720 без HD или простой)
+    if is_efir:
+        if heavy:
+            result.append(heavy.pop(0))
+        elif hd_clean:
+            result.append(hd_clean.pop(0))
+
+        # 2-й и 3-й слоты: чистые HD
+        result.extend(hd_clean[:2])
+
+        # 4-й слот: сначала 720 без HD, если нет — простой (включая простой орик)
+        if light_720:
+            result.append(light_720.pop(0))
+        elif light_plain:
+            result.append(light_plain.pop(0))
+
+        # Если HD не было совсем (например, у нишевых каналов), добиваем до 3 простых потоков
+        for item in light_720 + light_plain:
+            if len(result) >= 3:
+                break
+            result.append(item)
+
+        return result[:4]
+
+    # 3. ОСТАЛЬНЫЕ ГРУППЫ: 3 слота (1 без ограничений -> 2-3 HD или SD)
+    if heavy:
+        result.append(heavy.pop(0))
+    elif hd_clean:
+        result.append(hd_clean.pop(0))
+    elif light_plain:
+        result.append(light_plain.pop(0))
+    elif light_720:
+        result.append(light_720.pop(0))
+
+    for item in hd_clean + light_plain + light_720:
+        if len(result) >= 3:
             break
         result.append(item)
 
-    return result[:5]
+    return result[:3]
 
 
-# Строки 260–285: Отправка отчёта в Telegram
+# Строки 312–395: Сборка master.m3u, расширенный отчёт для Telegram и запуск
 def send_telegram_report(text):
     raw_token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
     raw_chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
@@ -306,7 +360,7 @@ def send_telegram_report(text):
 
     token = m_token.group(0)
     api_url = "/".join(["https://telegram.org", f"bot{token}", "sendMessage"])
-    payload = urllib.parse.urlencode({"chat_id": chat_id, "text": text[:3800]}).encode("utf-8")
+    payload = urllib.parse.urlencode({"chat_id": chat_id, "text": text[:3900]}).encode("utf-8")
 
     try:
         req = urllib.request.Request(api_url, data=payload, method="POST")
@@ -316,7 +370,6 @@ def send_telegram_report(text):
         print(f"Ошибка отправки в Telegram: {e}")
 
 
-
 def main():
     wanted_list = read_grouped_channels(CHANNELS_FILE)
     if not wanted_list:
@@ -324,37 +377,49 @@ def main():
         return
 
     all_entries = []
+    source_loaded_counts = {}
+    used_by_source = {src["name"]: 0 for src in SOURCES}
+
     for src in SOURCES:
-        all_entries.extend(fetch_playlist(src))
+        items = fetch_playlist(src)
+        source_loaded_counts[src["name"]] = len(items)
+        all_entries.extend(items)
 
     output_lines = [f'#EXTM3U url-tvg="{EPG_URL}"']
     found_channels = 0
     total_streams = 0
     missing = []
+    group_stats = {}
 
     for wanted_name, group_name in wanted_list:
+        group_stats.setdefault(group_name, {"total": 0, "found": 0, "streams": 0})
+        group_stats[group_name]["total"] += 1
+
         matches = [e for e in all_entries if is_channel_match(wanted_name, e["raw_name"])]
         if not matches:
-            missing.append(wanted_name)
+            missing.append(f"{wanted_name} [{group_name}]")
             continue
 
-        chosen = select_five_streams(matches)
+        chosen = select_streams_by_group(matches, group_name)
         if not chosen:
-            missing.append(wanted_name)
+            missing.append(f"{wanted_name} [{group_name}] (не прошли проверку)")
             continue
 
         found_channels += 1
+        group_stats[group_name]["found"] += 1
+
         for stream in chosen:
             total_streams += 1
+            group_stats[group_name]["streams"] += 1
+            used_by_source[stream["source"]] += 1
+
             info = stream["info"]
             m_id = re.search(r'tvg-id="([^"]*)"', info)
             m_logo = re.search(r'tvg-logo="([^"]*)"', info)
 
             id_part = f' tvg-id="{m_id.group(1)}"' if (m_id and m_id.group(1)) else ""
             logo_part = f' tvg-logo="{m_logo.group(1)}"' if (m_logo and m_logo.group(1)) else ""
-             
             clean_raw = re.sub(r"^[🔴🟢🔵🟡⚪🔶🔷★\s]+", "", stream["raw_name"]).strip()
-
             display_name = f'{stream["badge"]} {clean_raw}'
 
             output_lines.append(f'#EXTINF:-1{id_part}{logo_part} group-title="{group_name}",{display_name}')
@@ -363,19 +428,40 @@ def main():
     with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
         f.write("\n".join(output_lines) + "\n")
 
-    report = (
-        f"🕵️‍♂️ Sherlock IPTV: сборка завершена!\n"
-        f"📺 Каналов собрано: {found_channels} из {len(wanted_list)}\n"
-        f"📡 Всего рабочих потоков: {total_streams}\n"
-    )
-    if missing:
-        report += f"⚠️ Не найдены / отсеяны: {', '.join(missing[:10])}"
+    # Формируем подробный отчёт
+    r_lines = [
+        "🕵️‍♂️ ОТЧЁТ SHERLOCK IPTV",
+        "",
+        "📥 Потоков взято по репозиториям:",
+        f"🔴 iLook: {used_by_source['iLook']} шт. (из {source_loaded_counts.get('iLook', 0)})",
+        f"🔶 Cleaner: {used_by_source['Cleaner']} шт. (из {source_loaded_counts.get('Cleaner', 0)})",
+        f"🔷 MyTV: {used_by_source['MyTV']} шт. (из {source_loaded_counts.get('MyTV', 0)})",
+        "",
+        "📂 Разбивка по группам:",
+    ]
 
+    for g_name, st in group_stats.items():
+        r_lines.append(f"• {g_name}: {st['found']}/{st['total']} кан. ({st['streams']} потоков)")
+
+    r_lines.extend([
+        "",
+        f"📊 Итого: {found_channels} из {len(wanted_list)} каналов | {total_streams} рабочих потоков",
+    ])
+
+    if missing:
+        r_lines.append(f"⚠️ Не найдены ({len(missing)}):")
+        for m in missing[:15]:
+            r_lines.append(f"  - {m}")
+    else:
+        r_lines.append("✅ Найдены абсолютно все каналы из списка!")
+
+    report = "\n".join(r_lines)
     print(report)
     send_telegram_report(report)
 
 
 if __name__ == "__main__":
     main()
+
 
 
