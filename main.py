@@ -438,7 +438,7 @@ def main():
         "🕵️‍♂️ ОТЧЁТ SHERLOCK IPTV",
         "",
         "📥 Потоков взято по репозиториям:",
-        f"🔴 iLook: {used_by_source['iLook']} шт. (из {source_loaded_counts.get('iLook', 0)})",
+        f"♦️ iLook: {used_by_source['iLook']} шт. (из {source_loaded_counts.get('iLook', 0)})",
         f"🔶 Cleaner: {used_by_source['Cleaner']} шт. (из {source_loaded_counts.get('Cleaner', 0)})",
         f"🔷 MyTV: {used_by_source['MyTV']} шт. (из {source_loaded_counts.get('MyTV', 0)})",
         "",
